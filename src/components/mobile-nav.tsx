@@ -3,12 +3,14 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { publicSectors } from "@/content/demo-catalog";
+import { useDemo } from "@/lib/demo-store";
+import { categories } from "@/content/services";
 
 const navigation = [
   ["Início", "/"],
   ["Pesquisar", "/buscar"],
   ["Mapa do campus", "/#mapa-do-campus"],
-  ["Explorar serviços", "/#necessidades"],
 ];
 
 function Chevron() {
@@ -29,13 +31,20 @@ function Chevron() {
   );
 }
 
-export function MobileNav({
-  sectors,
-}: {
-  sectors: { slug: string; name: string }[];
-}) {
+export function MobileNav() {
+  const sectors = publicSectors(useDemo());
   const menu = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
+  const [closing, setClosing] = useState(false);
+  const [expanded, setExpanded] = useState<"services" | "sectors" | null>(null);
+
+  function closeMenu() {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      menu.current?.close();
+    } else {
+      setClosing(true);
+    }
+  }
 
   useEffect(() => {
     const desktop = window.matchMedia("(min-width: 1024px)");
@@ -65,7 +74,8 @@ export function MobileNav({
         id="menu-mobile"
         ref={menu}
         aria-label="Menu do Manual do Estudante"
-        onClose={() => setOpen(false)}
+        onClose={() => { setOpen(false); setClosing(false); }}
+        onCancel={(event) => { event.preventDefault(); closeMenu(); }}
       >
         <div className="mobile-menu-header">
           <Link
@@ -85,12 +95,13 @@ export function MobileNav({
             autoFocus
             className="mobile-menu-close"
             aria-label="Fechar menu"
-            onClick={() => menu.current?.close()}
+            onClick={closeMenu}
           >
+            Menu
             <svg
               aria-hidden="true"
-              width="22"
-              height="22"
+              width="18"
+              height="18"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
@@ -101,36 +112,47 @@ export function MobileNav({
             </svg>
           </button>
         </div>
-        <nav aria-label="Navegação principal" className="mobile-menu-content">
+        <nav aria-label="Navegação principal" className={`mobile-menu-content ${closing ? "is-closing" : ""}`}
+          onAnimationEnd={() => { if (closing) menu.current?.close(); }}>
           <ul className="mobile-menu-links">
             {navigation.map(([label, href]) => (
               <li key={href}>
                 <Link href={href} onNavigate={() => menu.current?.close()}>
                   {label}
-                  <Chevron />
                 </Link>
               </li>
             ))}
           </ul>
-          <section
-            aria-labelledby="menu-setores"
-            className="mobile-menu-sectors"
-          >
-            <h2 id="menu-setores">Setores do campus</h2>
-            <ul>
-              {sectors.map(({ slug, name }) => (
-                <li key={slug}>
-                  <Link
-                    href={`/setores/${slug}`}
-                    onNavigate={() => menu.current?.close()}
-                  >
-                    {name}
-                    <Chevron />
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </section>
+          <div className="mobile-menu-accordion">
+            <button type="button" aria-expanded={expanded === "services"} aria-controls="mobile-services" onClick={() => setExpanded(expanded === "services" ? null : "services")}>
+              Explorar serviços <Chevron />
+            </button>
+            <div id="mobile-services" className="mobile-menu-panel" inert={expanded !== "services"}>
+              <ul>
+                {categories.map(({ slug, title }) => (
+                  <li key={slug}><Link href={`/categorias/${slug}`} onNavigate={() => menu.current?.close()}>{title}</Link></li>
+                ))}
+                <li><Link href="/buscar" onNavigate={() => menu.current?.close()}>Mostrar todos</Link></li>
+              </ul>
+            </div>
+          </div>
+          <div className="mobile-menu-accordion">
+            <button type="button" aria-expanded={expanded === "sectors"} aria-controls="mobile-sectors" onClick={() => setExpanded(expanded === "sectors" ? null : "sectors")}>
+              Setores do campus <Chevron />
+            </button>
+            <div id="mobile-sectors" className="mobile-menu-panel" inert={expanded !== "sectors"}>
+              <ul>
+                {sectors.map(({ slug, name }) => (
+                  <li key={slug}><Link href={`/setores/${slug}`} onNavigate={() => menu.current?.close()}>{name}</Link></li>
+                ))}
+              </ul>
+            </div>
+          </div>
+          <div className="mt-auto pt-6">
+            <Link href="/entrar" className="panel-primary min-h-12 w-full" onNavigate={() => menu.current?.close()}>
+              Entrar
+            </Link>
+          </div>
         </nav>
       </dialog>
     </div>
