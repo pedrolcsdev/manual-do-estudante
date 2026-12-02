@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { CampusMap } from "@/components/campus-map";
 import { campusMapUrl } from "@/content/campus";
-import { campusDirectory } from "@/content/campus-directory";
+import { campusDirectory, campusMapPoints } from "@/content/campus-directory";
 
 export const metadata: Metadata = {
   title: "Mapa do campus Renascença | Manual do Estudante",
@@ -33,7 +33,7 @@ export default async function MapPage({
       </p>
       <CampusMap
         key={selected ?? "campus"}
-        points={campusDirectory}
+        points={campusMapPoints}
         initialPoint={selected}
       />
       <a

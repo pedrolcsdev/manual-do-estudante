@@ -2,26 +2,34 @@
 
 import type { Map as LeafletMap, Marker } from "leaflet";
 import Link from "next/link";
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { campusBoundary, type CampusSector } from "@/content/campus";
+import { useDemo } from "@/lib/demo-store";
 import "leaflet/dist/leaflet.css";
 
 const osmAttribution =
   '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
 
 export function CampusMap({
-  points,
+  points: basePoints,
   initialPoint,
   lazy = false,
 }: {
-  points: CampusSector[];
+  points: (CampusSector & { position: [number, number] })[];
   initialPoint?: string;
   lazy?: boolean;
 }) {
+  const { published, deleted } = useDemo();
+  const points = useMemo(() => basePoints.filter(({ slug }) => !deleted.includes(slug)).map((point) => {
+    const sector = published[point.slug];
+    if (!sector) return point;
+    const location = [sector.building, sector.floor, sector.reference].filter(Boolean).join(" · ");
+    return { ...point, name: sector.name, location: location || "Localização a confirmar.", locationPending: !location };
+  }), [basePoints, published, deleted]);
   const container = useRef<HTMLDivElement>(null);
-  const layerPicker = useRef<HTMLDivElement>(null);
   const markers = useRef(new Map<string, Marker>());
   const [selected, setSelected] = useState(initialPoint);
+  const [showAll, setShowAll] = useState(false);
   const [status, setStatus] = useState<"loading" | "ready" | "error">(
     "loading",
   );
@@ -32,8 +40,7 @@ export function CampusMap({
 
   useEffect(() => {
     const element = container.current;
-    const picker = layerPicker.current;
-    if (!element || !picker) return;
+    if (!element) return;
 
     let cancelled = false;
     let observer: ResizeObserver | undefined;
@@ -63,14 +70,11 @@ export function CampusMap({
               attribution: osmAttribution,
             },
           );
-          // shortcut: Sentinel-2 is 10 m imagery for the prototype; use licensed high-resolution imagery for building detail.
           const satellite = L.tileLayer(
-            "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2025_3857/default/g/{z}/{y}/{x}.jpg",
+            "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
             {
-              maxNativeZoom: 14,
               maxZoom: 19,
-              attribution:
-                '<a href="https://cloudless.eox.at/">EOxCloudless</a> by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2025)',
+              attribution: "Tiles &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community",
             },
           );
 
@@ -80,13 +84,7 @@ export function CampusMap({
               .on("tileerror", () => setTileError(true));
           }
           streets.addTo(instance);
-          const layers = L.control
-            .layers({ Ruas: streets, Satélite: satellite }, undefined, {
-              collapsed: false,
-            })
-            .addTo(instance);
-          const controls = layers.getContainer();
-          if (controls) picker.append(controls);
+          L.control.layers({ Mapa: streets, Satélite: satellite }).addTo(instance);
 
           const boundary = L.polygon(campusBoundary, {
             color: "#28549c",
@@ -133,7 +131,10 @@ export function CampusMap({
               guide.textContent = "Ver tópicos do setor";
               popup.append(guide);
             }
-            marker.bindPopup(popup).on("click", () => setSelected(point.slug));
+            marker.bindPopup(popup).on("click", () => {
+              setSelected(point.slug);
+              setShowAll(false);
+            });
             markerList.set(point.slug, marker);
           });
 
@@ -185,7 +186,21 @@ export function CampusMap({
         >
           Setores do campus
         </DirectoryHeading>
-        <ul className="mt-3 space-y-1">
+        <div className="mt-3 flex items-center justify-between gap-3 md:hidden">
+          <p aria-live="polite" className="text-sm font-semibold text-blue">
+            {activePoint?.name ?? "Nenhum setor selecionado"}
+          </p>
+          <button
+            type="button"
+            aria-expanded={showAll}
+            aria-controls="campus-points-list"
+            onClick={() => setShowAll(!showAll)}
+            className="min-h-11 shrink-0 cursor-pointer text-sm font-semibold text-blue underline underline-offset-4"
+          >
+            {showAll ? "Ocultar setores" : "Mostrar todos"}
+          </button>
+        </div>
+        <ul id="campus-points-list" className={`mt-3 space-y-1 ${showAll ? "" : "hidden"} md:block`}>
           {points.map((point, index) => (
             <li key={point.slug}>
               <button
@@ -193,6 +208,7 @@ export function CampusMap({
                 aria-pressed={point.slug === selected}
                 onClick={() => {
                   setSelected(point.slug);
+                  setShowAll(false);
                   markers.current.get(point.slug)?.openPopup();
                 }}
                 className="flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-md px-2 py-2 text-left text-sm font-semibold text-blue hover:bg-blue/5 aria-pressed:bg-blue/10"
@@ -216,7 +232,7 @@ export function CampusMap({
           ))}
         </ul>
         {activePoint && (
-          <div className="mt-4 border-t border-line px-2 pt-4">
+          <div className="mt-4 hidden border-t border-line px-2 pt-4 md:block">
             <p aria-live="polite" className="text-sm leading-6 text-ink/85">
               <strong className="block text-blue">{activePoint.name}</strong>
               {activePoint.location}
@@ -234,12 +250,6 @@ export function CampusMap({
         aria-label="Mapa interativo do campus"
         className="min-w-0 md:col-start-1 md:row-start-1"
       >
-        <div
-          ref={layerPicker}
-          role="group"
-          aria-label="Visualização do mapa"
-          className="campus-layer-picker mb-3 flex justify-end empty:hidden"
-        />
         <div className="relative isolate overflow-hidden rounded-xl border border-line bg-[#e8eef4]">
           <div ref={container} className="h-[390px] md:h-[480px]" />
           {status !== "ready" && (

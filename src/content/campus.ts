@@ -52,7 +52,7 @@ export type CampusSector = {
   name: string;
   location: string;
   orientation?: string;
-  position: [number, number];
+  position?: [number, number];
   locationPending?: boolean;
 };
 
