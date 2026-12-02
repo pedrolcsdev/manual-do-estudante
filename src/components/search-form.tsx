@@ -1,17 +1,8 @@
-import { services } from "@/content/services";
-import { campusDirectory } from "@/content/campus-directory";
-import { SearchInput } from "./search-input";
+"use client";
 
-const searchCatalog = services.map(
-  ({ slug, title, summary, keywords, sector }) => ({
-    slug,
-    title,
-    summary,
-    keywords,
-    sector,
-  }),
-);
-const sectors = campusDirectory.map(({ slug, name }) => ({ slug, name }));
+import { publicSectors, publicServices } from "@/content/demo-catalog";
+import { useDemo } from "@/lib/demo-store";
+import { SearchInput } from "./search-input";
 
 export function SearchForm({
   query = "",
@@ -20,13 +11,14 @@ export function SearchForm({
   query?: string;
   variant?: "default" | "hero";
 }) {
+  const state = useDemo();
   return (
     <SearchInput
       key={query}
       query={query}
       variant={variant}
-      catalog={searchCatalog}
-      sectors={sectors}
+      catalog={publicServices(state)}
+      sectors={publicSectors(state)}
     />
   );
 }

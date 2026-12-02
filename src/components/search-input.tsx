@@ -75,7 +75,7 @@ export function SearchInput({
           id={id}
           name="q"
           value={value}
-          placeholder="Ex.: biblioteca"
+          placeholder={variant === "hero" ? "Busque um setor ou orientação" : "Ex.: biblioteca"}
           enterKeyHint="search"
           autoComplete="off"
           role="combobox"
@@ -136,6 +136,12 @@ export function SearchInput({
           <span className="search-submit-arrow" aria-hidden="true">
             →
           </span>
+          {variant === "hero" && (
+            <svg className="search-submit-icon" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+              <circle cx="10.8" cy="10.8" r="6.8" />
+              <path d="m16 16 4.5 4.5" />
+            </svg>
+          )}
         </button>
       </form>
       {open ? (

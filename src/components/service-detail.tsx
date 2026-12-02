@@ -1,53 +1,55 @@
 import Link from "next/link";
-import { campusPoints } from "@/content/campus";
+import { campusDirectory } from "@/content/campus-directory";
+import { getSectorServices } from "@/lib/sector-services";
 import type { Service } from "@/content/services";
-
-const statusLabel = {
-  documentado: "Orientação documentada",
-  parcial: "Orientação parcial",
-  divergente: "Fontes divergentes",
-};
 
 export function ServiceDetail({ service }: { service: Service }) {
   const [firstStep, ...remainingSteps] = service.steps;
-  const point = campusPoints.find(
-    ({ orientation }) => orientation === service.slug,
+  const sectors = campusDirectory.filter((sector) =>
+    getSectorServices(sector, [service]).length > 0,
   );
   const portal = service.channel === "Portal do Aluno";
   const library = service.slug === "livros-biblioteca";
 
   return (
-    <article className="min-w-0 [overflow-wrap:anywhere]">
-      <p className="text-xs font-bold uppercase tracking-wider text-blue-light">
-        {statusLabel[service.status]}
-      </p>
-      <h1 className="mt-4 max-w-3xl text-4xl font-extrabold leading-tight tracking-tight text-blue md:text-6xl">
+    <article className="min-w-0">
+      <h1 className="max-w-3xl text-[1.75rem] font-extrabold leading-[1.15] tracking-tight text-blue [text-wrap:balance] sm:text-4xl md:text-6xl">
         {service.title}
       </h1>
-      <p className="mt-5 max-w-2xl text-base leading-7 text-ink/80">
+      <p className="mt-4 max-w-2xl text-sm leading-6 text-ink/80 sm:text-base sm:leading-7">
         {service.summary}
       </p>
 
+      {sectors.map((sector) => (
+        <div key={sector.slug} className="mt-5 max-w-3xl">
+          {sectors.length > 1 && <p className="mb-2 text-sm font-semibold text-blue">{sector.name}</p>}
+          <div className="flex flex-wrap gap-3">
+            <Link href={`/setores/${sector.slug}/como-chegar`} className="inline-flex min-h-11 items-center rounded-md bg-blue px-4 text-sm font-semibold text-white hover:bg-blue-light">Como chegar</Link>
+            <Link href={`/mapa?ponto=${sector.slug}`} className="inline-flex min-h-11 items-center rounded-md border border-blue/30 px-4 text-sm font-semibold text-blue hover:bg-blue/10">Ver no mapa</Link>
+          </div>
+        </div>
+      ))}
+
       <section
         aria-labelledby="proxima-acao"
-        className="mt-7 max-w-3xl rounded-lg border border-blue/15 bg-blue/5 p-5 sm:p-6"
+        className="mt-6 max-w-3xl"
       >
-        <h2 id="proxima-acao" className="text-sm font-bold text-blue">
+        <h2 id="proxima-acao" className="text-lg font-bold text-blue">
           Por onde começar
         </h2>
-        <p className="mt-2 text-base leading-7">{firstStep}</p>
+        <p className="mt-2 text-sm leading-6 sm:text-base sm:leading-7">{firstStep}</p>
         {(service.location || service.requirements?.length) && (
           <dl className="mt-4 grid gap-3 text-sm leading-6 sm:grid-cols-2">
             {service.location && (
               <div>
-                <dt className="font-semibold text-blue">Onde ir</dt>
-                <dd>{service.location}</dd>
+                <dt className="text-lg font-bold text-blue">Onde ir</dt>
+                <dd className="mt-1 text-sm leading-6">{service.location}</dd>
               </div>
             )}
             {!!service.requirements?.length && (
               <div>
-                <dt className="font-semibold text-blue">O que levar</dt>
-                <dd>{service.requirements.join(" · ")}</dd>
+                <dt className="text-lg font-bold text-blue">O que levar</dt>
+                <dd className="mt-1 text-sm leading-6">{service.requirements.join(" · ")}</dd>
               </div>
             )}
           </dl>
@@ -62,7 +64,7 @@ export function ServiceDetail({ service }: { service: Service }) {
             ))}
           </ol>
         )}
-        {(portal || library || point) && (
+        {(portal || library) && (
           <div className="mt-4 flex flex-wrap gap-3">
             {portal && (
               <a
@@ -80,28 +82,17 @@ export function ServiceDetail({ service }: { service: Service }) {
                 className="inline-flex min-h-11 items-center rounded-md bg-blue px-4 text-sm font-semibold text-white hover:bg-blue-light"
                 href="https://aluno.ceuma.br/"
               >
-                Abrir acessos da CEUMA{" "}
+                Abrir acessos do CEUMA{" "}
                 <span aria-hidden="true" className="ml-2">
                   ↗
                 </span>
               </a>
             )}
-            {point && (
-              <Link
-                className="inline-flex min-h-11 items-center rounded-md border border-blue/30 px-4 text-sm font-semibold text-blue hover:bg-blue/10"
-                href={`/mapa?ponto=${point.slug}`}
-              >
-                Ver no mapa{" "}
-                <span aria-hidden="true" className="ml-2">
-                  →
-                </span>
-              </Link>
-            )}
           </div>
         )}
       </section>
 
-      <dl className="mt-10 grid gap-x-10 border-t border-line md:grid-cols-2">
+      <dl className="mt-7 grid gap-x-10 border-t border-line md:grid-cols-2">
         {[
           ["Canal", service.channel],
           ["Setor", service.sector],
@@ -119,23 +110,6 @@ export function ServiceDetail({ service }: { service: Service }) {
           ))}
       </dl>
 
-      {service.caveat && (
-        <aside
-          className="mt-8 max-w-3xl border-l-4 border-blue-light pl-4"
-          aria-label="Informação a confirmar"
-        >
-          <h2 className="font-bold text-blue">
-            O que ainda precisa ser confirmado
-          </h2>
-          <p className="mt-1 text-sm leading-6 text-ink/80">{service.caveat}</p>
-        </aside>
-      )}
-      <p className="mt-8 text-xs leading-5 text-ink/60">
-        Fontes:{" "}
-        {service.sources
-          .map(({ file, page }) => `${file}, p. ${page}`)
-          .join(" · ")}
-      </p>
     </article>
   );
 }

@@ -1,9 +1,11 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { PublishedService } from "@/components/published-service";
 import { ServiceDetail } from "@/components/service-detail";
 import { ServiceList } from "@/components/service-list";
 import { relatedServiceSlugs } from "@/content/related-services";
 import { categories, services } from "@/content/services";
+import { campusDirectory } from "@/content/campus-directory";
+import { getSectorServices } from "@/lib/sector-services";
 
 export function generateStaticParams() {
   return services.map(({ slug }) => ({ slug }));
@@ -11,24 +13,29 @@ export function generateStaticParams() {
 
 export default async function ServicePage({
   params,
+  searchParams,
 }: {
   params: Promise<{ slug: string }>;
+  searchParams: Promise<{ setor?: string }>;
 }) {
   const { slug } = await params;
   const service = services.find((item) => item.slug === slug);
-  if (!service) notFound();
+  if (!service) return <PublishedService slug={slug} />;
+  const { setor } = await searchParams;
+  const origin = campusDirectory.find((item) => item.slug === setor && getSectorServices(item, [service]).length > 0);
   const category = categories.find((item) => item.slug === service.category)!;
   const related = relatedServiceSlugs[service.slug].map((relatedSlug) =>
     services.find((item) => item.slug === relatedSlug)!,
   );
 
   return (
+    <PublishedService slug={slug}>
     <main className="mx-auto min-h-[70vh] max-w-6xl px-5 py-12 md:py-16">
       <Link
-        href={`/categorias/${category.slug}`}
-        className="text-sm font-semibold text-blue"
+        href={origin ? `/setores/${origin.slug}` : `/categorias/${category.slug}`}
+        className="back-link"
       >
-        ← {category.title}
+        Voltar
       </Link>
       <div className="mt-8">
         <ServiceDetail service={service} />
@@ -46,5 +53,6 @@ export default async function ServicePage({
         <ServiceList services={related} />
       </section>
     </main>
+    </PublishedService>
   );
 }
