@@ -2,8 +2,8 @@
 
 import Image from "next/image";
 import { useEffect, useEffectEvent, useRef, useState, type FormEvent } from "react";
-import { Component as AiLoader } from "@/components/ui/ai-loader";
-import { blankService, oxygenExample, publishDraft, type DemoState, type SectorDraft } from "@/lib/demo-data";
+import { readSectorPdf } from "@/lib/import-sector-pdf";
+import { blankService, publishDraft, type DemoState, type SectorDraft } from "@/lib/demo-data";
 
 const fields = [
   ["name", "Nome do setor"], ["description", "Descrição do setor", true],
@@ -27,52 +27,36 @@ export function SectorEditor({ sector, saved, published, commit, onDelete }: {
   const [draft, setDraft] = useState(sector);
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
-  const [phase, setPhase] = useState<"idle" | "loading" | "exiting">("idle");
-  const busy = phase !== "idle";
+  const [busy, setBusy] = useState(false);
   const [dragging, setDragging] = useState(false);
-  const importTimer = useRef<number | null>(null);
   const reviewSummary = useRef<HTMLElement>(null);
-  const reviewReady = useRef(false);
   const [sectorOpen, setSectorOpen] = useState(true);
   const [openServices, setOpenServices] = useState<string[]>([]);
   const [confirming, setConfirming] = useState(false);
   const dirty = JSON.stringify(draft) !== JSON.stringify(sector);
   const canPublish = saved && !dirty && JSON.stringify(published) !== JSON.stringify(sector);
 
-  function importPdf(file: File) {
-    if (importTimer.current !== null) return;
+  async function importPdf(file: File) {
+    if (busy) return;
     if (!file.name.toLowerCase().endsWith(".pdf")) return setError("Selecione um arquivo PDF.");
-    if ((dirty || draft.services.length > 0) && !window.confirm("Substituir os campos e a lista de serviços pelo conteúdo de exemplo?")) return;
-
-    setPhase("loading");
+    setBusy(true);
     setError("");
     setStatus("");
-    setConfirming(false);
-    importTimer.current = window.setTimeout(() => {
-      setDraft((previous) => ({ ...structuredClone(oxygenExample), slug: previous.slug, name: previous.name, photos: previous.photos }));
-      setStatus("Campos preenchidos com dados de exemplo. Revise antes de salvar.");
-      reviewReady.current = true;
+    try {
+      const imported = await readSectorPdf(await file.arrayBuffer(), draft);
+      if (!window.confirm("Substituir os dados e serviços atuais pelos dados do PDF?")) return;
+      setDraft(imported);
+      setStatus("PDF importado. Revise os dados antes de salvar.");
+      setConfirming(false);
       setSectorOpen(true);
-      setOpenServices(oxygenExample.services.map(({ id }) => id));
-      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-        setPhase("idle");
-        importTimer.current = null;
-        return;
-      }
-      setPhase("exiting");
-      importTimer.current = window.setTimeout(() => {
-        setPhase("idle");
-        importTimer.current = null;
-      }, 250);
-    }, 4000);
+      setOpenServices(imported.services.map(({ id }) => id));
+      requestAnimationFrame(() => reviewSummary.current?.scrollIntoView({ block: "start" }));
+    } catch (error) {
+      setError(error instanceof Error && (error.message.startsWith("Preencha") || error.message.startsWith("Tipo inválido")) ? error.message : "Não foi possível ler os campos. Use o modelo de PDF disponibilizado abaixo.");
+    } finally {
+      setBusy(false);
+    }
   }
-
-  useEffect(() => {
-    if (phase !== "idle" || !reviewReady.current) return;
-    reviewReady.current = false;
-    reviewSummary.current?.focus({ preventScroll: true });
-    reviewSummary.current?.scrollIntoView({ block: "start" });
-  }, [phase]);
 
   const importDroppedPdf = useEffectEvent(importPdf);
 
@@ -84,7 +68,7 @@ export function SectorEditor({ sector, saved, published, commit, onDelete }: {
       if (!hasFiles(event)) return;
       event.preventDefault();
       depth += 1;
-      if (importTimer.current === null) setDragging(true);
+      setDragging(true);
     }
     function over(event: DragEvent) {
       if (hasFiles(event)) event.preventDefault();
@@ -112,7 +96,6 @@ export function SectorEditor({ sector, saved, published, commit, onDelete }: {
       window.removeEventListener("dragover", over);
       window.removeEventListener("dragleave", leave);
       window.removeEventListener("drop", drop);
-      if (importTimer.current !== null) window.clearTimeout(importTimer.current);
     };
   }, []);
 
@@ -154,7 +137,6 @@ export function SectorEditor({ sector, saved, published, commit, onDelete }: {
         <h2 className="text-2xl font-bold text-blue">{sector.name}</h2>
         {onDelete && <button className="panel-secondary text-red-800" type="button" onClick={onDelete}>Excluir setor</button>}
       </header>
-      {busy && <AiLoader text="Gerando" exiting={phase === "exiting"} />}
       {dragging && !busy && (
         <div className="pointer-events-none fixed inset-0 z-50 grid place-items-center bg-blue/80 p-4">
           <div role="status" className="grid h-full w-full place-items-center rounded-2xl border-2 border-dashed border-white/70 text-center text-xl font-bold text-white">
@@ -257,7 +239,11 @@ export function SectorEditor({ sector, saved, published, commit, onDelete }: {
                 if (file) importPdf(file);
               }} />
             </label>
-            <a href="/documentos/dossie-oxygeni-hub.pdf" download className="mt-3 inline-block text-sm text-blue underline">Baixar PDF de exemplo</a>
+            <p className="mt-3 text-sm text-ink/75">Preencha os campos no leitor de PDF, salve o arquivo e envie. O modelo aceita até 5 serviços; acrescente outros pelo painel.</p>
+            <div className="mt-3 flex flex-wrap gap-4 text-sm text-blue underline">
+              <a href="/documentos/modelo-setor.pdf" download>Baixar modelo de PDF</a>
+              <a href="/documentos/exemplo-oxygeni-hub.pdf" download>Baixar exemplo preenchido</a>
+            </div>
           </section>
           <div className="flex flex-wrap items-center gap-3 border-t border-line pt-4">
             <button className="panel-primary">Salvar rascunho</button>
